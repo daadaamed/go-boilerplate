@@ -1,0 +1,49 @@
+include:
+  - project: 'heex/infra/gitlab-ci-tpl'
+    ref: main
+    file: '/go_backend.gitlab-ci.yml'
+
+##################### Lint  ######################
+lint:
+  extends:
+    - .lint
+  script:
+    - apk add gcc musl-dev cyrus-sasl-dev
+    - golangci-lint run ./... --timeout 5m
+#################### Tests  ######################
+
+test_unit:
+  extends:
+    - .test_unit
+  script:
+    - apk update && apk add --no-cache git gcc g++ make wget openssh-client curl bash musl-dev cyrus-sasl-dev
+    - CGO_ENABLED=1 CGO_LDFLAGS="-lsasl2"  go test -tags musl -run  $TEST_COMMAND -cover ./... -coverprofile ./coverage.out -coverpkg ./...
+
+test_func:
+  extends:
+    - .test_func
+  script:
+    - apk update && apk add --no-cache git gcc g++ make wget openssh-client curl bash musl-dev cyrus-sasl-dev
+    - CGO_ENABLED=1 CGO_LDFLAGS="-lsasl2"  go test -tags musl -run  $TEST_COMMAND -cover ./... -coverprofile ./coverage.out -coverpkg ./...
+
+###################### Release ######################
+
+release_dev:
+  extends:
+    - .release
+    - .rule_release_dev
+
+release_staging:
+  extends:
+    - .release
+    - .rule_release_staging
+
+##################### Sync Argo ######################
+
+sync_staging:
+ extends:
+   - .sync_argocd_staging
+ variables:
+   BACKEND_SERVICE: "recording-service"
+ dependencies:
+   - release_staging
